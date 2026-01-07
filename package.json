@@ -1,59 +1,46 @@
 {
-  "name": "shopify-express-boilerplate",
-  "version": "2025.12.30",
-  "description": "Shopify Boilerplate Code written in React, Node, Express, MongoDB and GraphQL",
+  "name": "shopify",
+  "version": "1.0.0",
+  "description": "",
   "type": "module",
-  "author": {
-    "name": "Harshdeep Singh Hura",
-    "url": "https://harshdeephura.com"
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "cross-env NODE_ENV=dev nodemon server/index.js",
+    "build": "vite build --config=./client/vite.config.js",
+    "start": "cross-env NODE_ENV=prod node server/index.js",
+    "shopify": "shopify",
+    "shopify:dev": "shopify app dev --tunnel-url https://unlegal-unhumored-bronson.ngrok-free.dev:443"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/kinngh/shopify-node-express-mongodb-app.git"
+    "url": "git+https://github.com/kinngh/shopify-node-express-mongodb-app.git"
   },
-  "scripts": {
-    "dev": "NODE_ENV=dev nodemon server/index.js --ignore client/ --ignore dist/ ",
-    "build": "vite build --config=./client/vite.config.js",
-    "start": "NODE_ENV=prod node server/index.js",
-    "-----> utils <-----": "",
-    "update": "ncu -u",
-    "pretty": "prettier --write .",
-    "-----> Tunnel <-----": "",
-    "ngrok:auth": "ngrok authtoken <your-auth-token>",
-    "ngrok": "ngrok http 8081",
-    "cloudflare": "cloudflared tunnel --url localhost:8081",
-    "-----> Shopify <-----": "",
-    "g:install": "npm i -g @shopify/cli@latest",
-    "shopify": "shopify",
-    "update:config": "node _developer/tomlWriter.js; npm run pretty; shopify app deploy;",
-    "update:url": "node _developer/updateDashboard.js",
-    "-----> Reserved Scripts <-----": "",
-    "preserve": "npm run build"
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/kinngh/shopify-node-express-mongodb-app/issues"
   },
+  "homepage": "https://github.com/kinngh/shopify-node-express-mongodb-app#readme",
   "dependencies": {
+    "@shopify/app-bridge-react": "^4.2.8",
     "@shopify/polaris": "^13.9.5",
     "@shopify/shopify-api": "^12.2.0",
+    "@shopify/shopify-app-express": "^6.0.4",
+    "@vitejs/plugin-react": "^5.1.2",
     "compression": "^1.8.1",
-    "cors": "^2.8.5",
-    "cryptr": "^6.4.0",
+    "cross-env": "^10.1.0",
     "dotenv": "^17.2.3",
     "express": "^5.2.1",
-    "mongoose": "^9.0.2",
-    "raviger": "^5.2.0",
-    "react": "19.2.3",
-    "react-dom": "19.2.3",
-    "serve-static": "^2.2.1"
+    "mongoose": "^9.1.2",
+    "nodemon": "^3.1.11",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "serve-static": "^2.2.1",
+    "vite": "^7.3.1"
   },
   "devDependencies": {
-    "@iarna/toml": "^2.2.5",
-    "@shopify/cli-kit": "^3.88.1",
-    "@shopify/polaris-types": "^1.0.1",
-    "@vitejs/plugin-react": "^5.1.2",
-    "concurrently": "^9.2.1",
-    "ngrok": "^5.0.0-beta.2",
-    "nodemon": "^3.1.11",
-    "npm-check-updates": "^19.2.0",
-    "prettier": "^3.7.4",
-    "vite": "^7.3.0"
+    "@shopify/cli": "^3.88.1"
   }
 }

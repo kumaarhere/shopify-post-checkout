@@ -1,174 +1,165 @@
-import "@shopify/shopify-api/adapters/node";
-import "dotenv/config";
-import cors from "cors";
-import Express from "express";
-import fs from "fs";
+import express from "express";
+import { shopifyApp } from "@shopify/shopify-app-express";
 import mongoose from "mongoose";
-import path, { resolve } from "path";
-import { createServer as createViteServer } from "vite";
-import sessionHandler from "../utils/sessionHandler.js";
-import setupCheck from "../utils/setupCheck.js";
-import shopify from "../utils/shopify.js";
-import {
-  customerDataRequest,
-  customerRedact,
-  shopRedact,
-} from "./controllers/gdpr.js";
-import csp from "./middleware/csp.js";
-import isInitialLoad from "./middleware/isInitialLoad.js";
-import verifyCheckout from "./middleware/verifyCheckout.js";
-import verifyHmac from "./middleware/verifyHmac.js";
-import verifyProxy from "./middleware/verifyProxy.js";
-import verifyRequest from "./middleware/verifyRequest.js";
-import proxyRouter from "./routes/app_proxy/index.js";
-import checkoutRoutes from "./routes/checkout/index.js";
-import userRoutes from "./routes/index.js";
-import webhookHandler from "./webhooks/_index.js";
+import "dotenv/config";
+import { Session } from "@shopify/shopify-api";
 
-setupCheck(); // Run a check to ensure everything is setup properly
+// Inline SessionModel
+const SessionSchema = new mongoose.Schema({
+    id: { type: String, required: true },
+    content: { type: String, required: true },
+    shop: { type: String, required: true },
+});
+const SessionModel = mongoose.models.Session || mongoose.model("Session", SessionSchema);
 
-const PORT = parseInt(process.env.PORT, 10) || 8081;
-const isDev = process.env.NODE_ENV === "dev";
-
-// MongoDB Connection
-const mongoUrl =
-  process.env.MONGO_URL || "mongodb://127.0.0.1:27017/shopify-express-app";
-
-mongoose.connect(mongoUrl);
-
-const createServer = async (root = process.cwd()) => {
-  const app = Express();
-  app.disable("x-powered-by");
-
-  // Incoming webhook requests
-  app.post(
-    "/api/webhooks/*webhookTopic",
-    Express.text({ type: "*/*" }),
-    webhookHandler
-  );
-
-  app.use(Express.json());
-
-  app.post("/api/graphql", verifyRequest, async (req, res) => {
-    try {
-      const sessionId = await shopify.session.getCurrentId({
-        isOnline: true,
-        rawRequest: req,
-        rawResponse: res,
-      });
-      const session = await sessionHandler.loadSession(sessionId);
-      const response = await shopify.clients.graphqlProxy({
-        session,
-        rawBody: req.body,
-      });
-      res.status(200).send(response.body);
-    } catch (e) {
-      console.error(`---> An error occured at GraphQL Proxy`, e);
-      res.status(403).send(e);
-    }
-  });
-
-  app.use(csp);
-  app.use(isInitialLoad);
-  //Routes to make server calls
-  app.use("/api/apps", verifyRequest, userRoutes); //Verify user route requests
-  app.use("/api/proxy_route", verifyProxy, proxyRouter); //MARK:- App Proxy routes
-  app.use(
-    "/api/checkout",
-    cors({
-      origin: "https://extensions.shopifycdn.com",
-      methods: ["GET", "POST", "OPTIONS"],
-      allowedHeaders: ["Authorization", "Content-Type"],
-      optionsSuccessStatus: 200,
-    }),
-    verifyCheckout,
-    checkoutRoutes
-  );
-
-  app.post("/api/gdpr/:topic", verifyHmac, async (req, res) => {
-    const { body } = req;
-    const { topic } = req.params;
-    const shop = req.body.shop_domain;
-
-    console.warn(`--> GDPR request for ${shop} / ${topic} recieved.`);
-
-    let response;
-    switch (topic) {
-      case "customers_data_request":
-        response = await customerDataRequest(topic, shop, body);
-        break;
-      case "customers_redact":
-        response = await customerRedact(topic, shop, body);
-        break;
-      case "shop_redact":
-        response = await shopRedact(topic, shop, body);
-        break;
-      default:
-        console.error(
-          "--> Congratulations on breaking the GDPR route! Here's the topic that broke it: ",
-          topic
+// Inline MongoDBSessionStorage
+class MongoDBSessionStorage {
+    async storeSession(session) {
+        await SessionModel.findOneAndUpdate(
+            { id: session.id },
+            {
+                id: session.id,
+                content: JSON.stringify(session),
+                shop: session.shop,
+            },
+            { upsert: true }
         );
-        response = "broken";
-        break;
+        return true;
     }
 
-    if (response.success) {
-      res.status(200).send();
-    } else {
-      res.status(403).send("An error occured");
+    async loadSession(id) {
+        const sessionResult = await SessionModel.findOne({ id });
+        if (sessionResult) {
+            const sessionObj = JSON.parse(sessionResult.content);
+            return new Session(sessionObj);
+        }
+        return undefined;
     }
-  });
 
-  if (isDev) {
-    const vite = await createViteServer({
-      root: path.resolve(process.cwd(), "client"),
-      server: {
-        middlewareMode: true,
-        hmr: {
-          server: app.listen(PORT, () => {
-            console.log(`Dev server running on localhost:${PORT}`);
-          }),
+    async deleteSession(id) {
+        await SessionModel.deleteOne({ id });
+        return true;
+    }
+
+    async deleteSessions(ids) {
+        await SessionModel.deleteMany({ id: { $in: ids } });
+        return true;
+    }
+
+    async findSessionsByShop(shop) {
+        const sessions = await SessionModel.find({ shop });
+        return sessions.map((session) => new Session(JSON.parse(session.content)));
+    }
+}
+const mongoSessionStorage = new MongoDBSessionStorage();
+import SettingsModel from "./settingsModel.js";
+import { readFileSync } from "fs";
+import { join } from "path";
+
+console.log("Starting server...");
+
+const app = express();
+const PORT = process.env.PORT || 8081;
+
+app.use(express.json());
+
+// 1. Connect to MongoDB
+mongoose.connect(process.env.MONGO_URL || "mongodb://127.0.0.1:27017/shopify-app")
+    .then(() => console.log("Connected to MongoDB"))
+    .catch(err => console.error("MongoDB error:", err));
+
+// 2. Initialize Shopify App
+const shopify = shopifyApp({
+    api: {
+        apiKey: process.env.SHOPIFY_API_KEY,
+        apiSecretKey: process.env.SHOPIFY_API_SECRET,
+        scopes: process.env.SHOPIFY_API_SCOPES?.split(","),
+        hostName: process.env.SHOPIFY_APP_URL?.replace("https://", ""),
+        apiVersion: "2025-01",
+        sessionStorage: mongoSessionStorage,
+    },
+    auth: {
+        path: "/api/auth",
+        callbackPath: "/api/auth/callback",
+    },
+    webhooks: {
+        path: "/api/webhooks",
+    },
+    hooks: {
+        afterAuth: async ({ session }) => {
+            try {
+                await SettingsModel.findOneAndUpdate(
+                    { shop: session.shop },
+                    { shop: session.shop, installedAt: new Date() },
+                    { upsert: true, setDefaultsOnInsert: true }
+                );
+                console.log(`Settings initialized for ${session.shop}`);
+                shopify.registerWebhooks({ session });
+            } catch (e) {
+                console.error("Error in afterAuth:", e);
+            }
         },
-      },
-      appType: "spa",
-    });
-    app.use(vite.middlewares);
-    app.use("*splat", async (req, res) => {
-      const url = req.originalUrl;
-      let template = fs.readFileSync(
-        path.resolve(process.cwd(), "client", "index.html"),
-        "utf-8"
-      );
-      template = await vite.transformIndexHtml(url, template);
-      res.status(200).set({ "Content-Type": "text/html" }).end(template);
-    });
-  } else {
-    const compression = await import("compression").then(
-      ({ default: fn }) => fn
-    );
-    const serveStatic = await import("serve-static").then(
-      ({ default: fn }) => fn
-    );
+    },
+});
 
-    app.use(compression());
-    app.use(serveStatic(resolve("dist/client")));
-    app.use("/*splat", (req, res, next) => {
-      res
+// 3. Define Routes
+app.get("/api/health", (req, res) => res.send("OK"));
+
+// AUTH routes
+app.get(shopify.config.auth.path, shopify.auth.begin());
+app.get(
+    shopify.config.auth.callbackPath,
+    shopify.auth.callback(),
+    shopify.redirectToShopifyOrAppRoot()
+);
+
+app.post(
+    shopify.config.webhooks.path,
+    shopify.processWebhooks({ webhookHandlers: {} })
+);
+
+// API routes (Protected)
+app.use("/api", shopify.validateAuthenticatedSession());
+
+app.get("/api/settings", async (req, res) => {
+    try {
+        const session = res.locals.shopify.session;
+        let settings = await SettingsModel.findOne({ shop: session.shop });
+        if (!settings) {
+            settings = await SettingsModel.create({ shop: session.shop });
+        }
+        res.status(200).send(settings);
+    } catch (error) {
+        console.error("Error fetching settings:", error);
+        res.status(500).send({ error: "Failed to fetch settings" });
+    }
+});
+
+app.post("/api/settings", async (req, res) => {
+    try {
+        const session = res.locals.shopify.session;
+        const { postPurchaseMessage } = req.body;
+
+        await SettingsModel.findOneAndUpdate(
+            { shop: session.shop },
+            { postPurchaseMessage },
+            { upsert: true }
+        );
+        res.status(200).send({ success: true });
+    } catch (error) {
+        console.error("Error saving settings:", error);
+        res.status(500).send({ error: "Failed to save settings" });
+    }
+});
+
+app.use(shopify.cspHeaders());
+
+app.use("/", shopify.ensureInstalledOnShop(), async (_req, res, _next) => {
+    return res
         .status(200)
         .set("Content-Type", "text/html")
-        .send(fs.readFileSync(`${root}/dist/client/index.html`));
-    });
-  }
-
-  return { app };
-};
-
-if (isDev) {
-  createServer();
-} else {
-  createServer().then(({ app }) => {
-    app.listen(PORT, () => {
-      console.log(`--> Running on ${PORT}`);
-    });
-  });
-}
+        .send(readFileSync(join(process.cwd(), "client/index.html")));
+});
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});

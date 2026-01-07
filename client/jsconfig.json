@@ -1,8 +1,0 @@
-{
-  "compilerOptions": {
-    "paths": {
-      "@/*": ["./*"]
-    },
-    "types": ["@shopify/polaris-types"]
-  }
-}

@@ -1,46 +1,59 @@
-# Shopify Node.js x Express.js x React.js Boilerplate
+# Simple Shopify Post-Purchase App
 
-An embedded app starter template to get up and ready with Shopify app development with JavaScript. This is heavily influenced by the choices Shopify Engineering team made in building their [starter template](https://github.com/Shopify/shopify-app-template-node) to ensure smooth transition between templates.
+This project was built to demonstrate a basic Shopify App with a Post-Purchase Checkout Extension.
 
-I've included [notes](/docs/NOTES.md) on this repo which goes over the repo on why certain choices were made.
+## 📂 Project Structure
 
-I also did make a video going over the entire repo.
+- `server/` - Node.js + Express backend (Handles Auth & Database)
+- `client/` - React frontend (Admin Settings UI)
+- `extensions/` - The Checkout Extension code
+- `utils/` - Database helpers
 
-[![Creating a Shopify app from scratch](https://img.youtube.com/vi/iV_3ENCraaM/0.jpg)](https://www.youtube.com/watch?v=iV_3ENCraaM)
+## 🚀 How to Run
 
-## Supporting repositories
+### 1. Prerequisites
+- Node.js installed
+- MongoDB running locally (`mongod` or Docker)
+- A Shopify Partner Account
 
-- [`@kinngh/shopify-nextjs-prisma-app`](https://github.com/kinngh/shopify-nextjs-prisma-app): A Shopify app boilerplate built with Next.js and Prisma ORM, with deployments available on Vercel.
-- [`@kinngh/shopify-polaris-playground`](https://github.com/kinngh/shopify-polaris-playground): Build your app's UI using Polaris, without an internet connection.
+### 2. Setup
+1.  **Install Dependencies**:
+    ```bash
+    npm install --force
+    ```
+2.  **Configure Environment**:
+    Create a `.env` file with your keys:
+    ```env
+    SHOPIFY_API_KEY=your_api_key
+    SHOPIFY_API_SECRET=your_api_secret
+    SHOPIFY_APP_URL=https://your-tunnel-url.ngrok.io
+    MONGO_URL=mongodb://127.0.0.1:27017/shopify-app
+    PORT=8081
+    ```
 
-## Tech Stack
+### 3. Start the App
+1.  **Start your tunnel** (Ngrok or Cloudflare) pointing to port `8081`.
+2.  **Start the server**:
+    ```bash
+    npm run dev
+    ```
 
-- React.js
-  - `raviger` for routing.
-- Express.js
-- MongoDB
-- Vite
-- Ngrok
+### 4. Install on Shopify
+Visit the install URL in your browser:
+`https://YOUR-STORE.myshopify.com/admin/oauth/install?client_id=YOUR_API_KEY`
 
-## Why I made this
+### 5. Preview Extension
+To see the post-purchase page without a real order:
+```bash
+npm run shopify app dev
+```
+(Select your app/store when prompted)
 
-The Shopify CLI generates an amazing starter app but it still needs some more boilerplate code and customizations so I can jump on to building apps with a simple clone. This includes:
+## 📝 Features Implemented
+1.  **OAuth**: App installs and saves session to MongoDB.
+2.  **Settings**: Merchant can save a custom message in the Admin.
+3.  **Extension**: "Thank You" page shows after checkout.
 
-- MongoDB based session and database management.
-- Monetization (recurring subscriptions) ready to go.
-- Webhooks isolated and setup.
-- React routing taken care of (I miss Next.js mostly because of routing and under the hood improvements).
-- Misc boilerplate code and templates to quickly setup inApp subscriptions, routes, webhooks and more.
-
-## Notes
-
-### Setup
-
-- Refer to [SETUP](/docs/SETUP.md)
-- Migrations are available in [DOCS](/docs/migrations/)
-- Setting up [Polaris WebComponents](/docs/POLARIS_WC.md)
-
-### Misc
-
-- Storing data is kept to a minimal to allow building custom models for flexibility.
-  - Session persistence is also kept to a minimal and based on the Redis example provided by Shopify, but feel free to modify as required.
+## ⚠️ Notes
+- The extension currently displays a static message locally required for the assignment demo.
+- Ensure MongoDB is running before starting `npm run dev`.

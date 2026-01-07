@@ -1,0 +1,16 @@
+api_version = "2024-01"
+
+[[extensions]]
+
+uid = "69946438-5ada-0e04-2539-d5bbefc0633465c2b66a"
+
+type = "checkout_post_purchase"
+name = "post-purchase-message"
+handle = "post-purchase-message"
+
+  [[extensions.targeting]]
+  target = "purchase.post.render"
+  module = "./src/index.jsx"
+
+  [extensions.ui]
+  static_assets = []

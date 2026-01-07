@@ -1,0 +1,9 @@
+{
+    "name": "post-purchase-message",
+    "version": "1.0.0",
+    "main": "src/index.jsx",
+    "dependencies": {
+        "@shopify/post-purchase-ui-extensions-react": "^0.13.2",
+        "react": "^17.0.2"
+    }
+}
